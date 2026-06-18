@@ -1,0 +1,13 @@
+services:
+  webapp:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../.env
+    volumes:
+      - ../webapp/documents:/app/webapp/documents
+      - ../webapp/chroma_db:/app/webapp/chroma_db
+      - ../webapp/notes.txt:/app/webapp/notes.txt
