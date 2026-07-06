@@ -42,7 +42,7 @@
         <!-- Colonna destra — chat -->
         <div class="col-span-2 space-y-4">
 
-            <!-- Tab RAG / Agente -->
+            <!-- Tab RAG / Agente / Vision -->
             <div class="flex gap-2">
                 <button id="tabRag" onclick="switchTab('rag')"
                     class="px-4 py-2 rounded font-medium bg-blue-500 text-white text-sm">
@@ -52,10 +52,14 @@
                     class="px-4 py-2 rounded font-medium bg-gray-200 text-gray-700 text-sm">
                     🤖 Agente
                 </button>
+                <button id="tabVision" onclick="switchTab('vision')"
+                    class="px-4 py-2 rounded font-medium bg-gray-200 text-gray-700 text-sm">
+                    🖼️ Vision
+                </button>
             </div>
 
-            <!-- Chat box -->
-            <div class="bg-white rounded-lg shadow flex flex-col" style="height: 500px;">
+            <!-- Chat box (RAG / Agente) -->
+            <div id="chatPanel" class="bg-white rounded-lg shadow flex flex-col" style="height: 500px;">
                 <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-3">
                     <p class="text-gray-400 text-sm text-center">Inizia una conversazione...</p>
                 </div>
@@ -70,6 +74,30 @@
                         class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 text-sm">
                         Invia
                     </button>
+                </div>
+            </div>
+
+            <!-- Vision panel -->
+            <div id="visionPanel" class="bg-white rounded-lg shadow p-4 hidden flex-col space-y-3" style="height: 500px;">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Immagine</label>
+                    <input type="file" id="visionFileInput" accept="image/*"
+                        class="w-full text-sm text-gray-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Prompt</label>
+                    <input type="text" id="visionPromptInput"
+                        placeholder="Cosa vuoi sapere sull'immagine?"
+                        class="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                        onkeypress="if(event.key==='Enter') sendVisionRequest()">
+                </div>
+                <button onclick="sendVisionRequest()"
+                    class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 text-sm self-start">
+                    Invia
+                </button>
+                <div id="visionResponse"
+                    class="flex-1 overflow-y-auto border rounded p-3 text-sm text-gray-700 bg-gray-50">
+                    <p class="text-gray-400 text-center">Il risultato dell'analisi apparirà qui...</p>
                 </div>
             </div>
 
@@ -123,18 +151,26 @@
 
         function switchTab(tab) {
             currentTab = tab;
-            document.getElementById('tabRag').className = 
-                tab === 'rag' 
-                ? 'px-4 py-2 rounded font-medium bg-blue-500 text-white text-sm'
-                : 'px-4 py-2 rounded font-medium bg-gray-200 text-gray-700 text-sm';
-            document.getElementById('tabAgent').className = 
-                tab === 'agent'
-                ? 'px-4 py-2 rounded font-medium bg-blue-500 text-white text-sm'
-                : 'px-4 py-2 rounded font-medium bg-gray-200 text-gray-700 text-sm';
+            const activeClass = 'px-4 py-2 rounded font-medium bg-blue-500 text-white text-sm';
+            const inactiveClass = 'px-4 py-2 rounded font-medium bg-gray-200 text-gray-700 text-sm';
+            document.getElementById('tabRag').className = tab === 'rag' ? activeClass : inactiveClass;
+            document.getElementById('tabAgent').className = tab === 'agent' ? activeClass : inactiveClass;
+            document.getElementById('tabVision').className = tab === 'vision' ? activeClass : inactiveClass;
+
             document.getElementById('sourcesBox').classList.add('hidden');
-            document.getElementById('chatMessages').innerHTML = 
-                '<p class="text-gray-400 text-sm text-center">Inizia una conversazione...</p>';
-            ragHistory = [];
+
+            if (tab === 'vision') {
+                document.getElementById('chatPanel').classList.add('hidden');
+                document.getElementById('visionPanel').classList.remove('hidden');
+                document.getElementById('visionPanel').classList.add('flex');
+            } else {
+                document.getElementById('visionPanel').classList.add('hidden');
+                document.getElementById('visionPanel').classList.remove('flex');
+                document.getElementById('chatPanel').classList.remove('hidden');
+                document.getElementById('chatMessages').innerHTML =
+                    '<p class="text-gray-400 text-sm text-center">Inizia una conversazione...</p>';
+                ragHistory = [];
+            }
         }
 
         function addMessage(text, role) {
@@ -208,6 +244,33 @@
             } catch (err) {
                 loadingEl.remove();
                 addMessage('Errore durante la richiesta. Riprova.', 'assistant');
+            }
+        }
+
+        async function sendVisionRequest() {
+            const fileInput = document.getElementById('visionFileInput');
+            const promptInput = document.getElementById('visionPromptInput');
+            const file = fileInput.files[0];
+            const prompt = promptInput.value.trim();
+            const responseBox = document.getElementById('visionResponse');
+
+            if (!file) return alert('Seleziona un\'immagine');
+            if (!prompt) return alert('Inserisci un prompt');
+
+            responseBox.innerHTML = '<span class="text-gray-400 animate-pulse">Analisi in corso...</span>';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch(`/agent/vision?prompt=${encodeURIComponent(prompt)}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                responseBox.textContent = data;
+            } catch (err) {
+                responseBox.textContent = 'Errore durante l\'analisi dell\'immagine.';
             }
         }
 

@@ -5,8 +5,9 @@ import os
 from pydantic import BaseModel
 
 
-from  rag import index_document, get_documents, delete_document, rag_chat
-from  agent import agent_chat
+from rag import index_document, get_documents, delete_document, rag_chat
+from agent import agent_chat
+from vision import analyze_image
 
 DOCUMENTS_PATH = "webapp/documents"
 
@@ -56,6 +57,14 @@ async def rag_chat_endpoint(request: RagRequest):
 async def agent_chat_endpoint(request: AgentRequest):
     try:
         return {"answer": agent_chat(request.message, request.session_id)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/agent/vision")
+async def agent_vision_endpoint(file: UploadFile = File(...), prompt: str = ""):
+    try:
+        content = await file.read()
+        return analyze_image(content, file.content_type, prompt)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
